@@ -421,18 +421,76 @@
             });
         }
 
-        function handleFileUpload(e) {
+        async function handleFileUpload(e) {
             const file = e.target.files[0];
-            if (!file || !file.type.startsWith('image/')) return;
-
-            const reader = new FileReader();
-            reader.onload = (evt) => {
-                uploadedImage = evt.target.result;
+            if (!file) return;
+        
+            els.generateBtn.disabled = true;
+            els.previewBtn.disabled = true;
+            els.status.textContent = "Processing image...";
+            els.status.style.color = "var(--primary)";
+        
+            let imageUrl;
+        
+            try {
+                imageUrl = URL.createObjectURL(file);
+                const img = await loadImage(imageUrl);
+        
+                // Resize large images while maintaining aspect ratio
+                const maxSize = 2400;
+                const scale = Math.min(
+                    1,
+                    maxSize / Math.max(img.naturalWidth, img.naturalHeight)
+                );
+        
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        
+                const ctx = canvas.getContext('2d');
+        
+                // Give transparent images a white background
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+                // Draw the artwork
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        
+                // Convert every supported image into a PDF-compatible JPEG
+                const convertedImage = canvas.toDataURL('image/jpeg', 0.95);
+        
+                if (!convertedImage.startsWith('data:image/jpeg;base64,')) {
+                    throw new Error('Image conversion failed');
+                }
+        
+                // Use the same image for website preview and PDF
+                uploadedImage = convertedImage;
+        
                 els.artworkPreview.src = uploadedImage;
                 els.previewContainer.style.display = 'block';
                 els.dropZone.style.display = 'none';
-            };
-            reader.readAsDataURL(file);
+        
+                els.status.textContent = "";
+                els.generateBtn.disabled = false;
+                els.previewBtn.disabled = false;
+        
+            } catch (error) {
+                console.error('Image processing error:', error);
+        
+                uploadedImage = null;
+                els.fileInput.value = '';
+        
+                els.status.textContent =
+                    "Unable to process image. Please save it as a JPG or PNG and try again.";
+                els.status.style.color = "var(--danger)";
+        
+            } finally {
+                if (imageUrl) {
+                    URL.revokeObjectURL(imageUrl);
+                }
+            }
         }
 
         function clearImage() {
